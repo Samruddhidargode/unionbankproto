@@ -1,0 +1,8 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "i7gqy8ZN_cKrUKXHDRVq8"
+uri = "file://SAMPARK_SETU_BUILD_LOG.md"
+type = "text"
+title = "Sampark Setu — Complete Build Log"
