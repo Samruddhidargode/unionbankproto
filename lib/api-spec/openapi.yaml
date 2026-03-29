@@ -1,22 +1,24 @@
 openapi: 3.1.0
 info:
-  # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: Sampark Setu API specification
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: complaints
+    description: Complaint management
+  - name: analytics
+    description: Analytics and reporting
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,6 +26,196 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /complaints:
+    get:
+      operationId: listComplaints
+      tags: [complaints]
+      summary: List all complaints
+      responses:
+        "200":
+          description: List of complaints
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Complaint"
+    post:
+      operationId: createComplaint
+      tags: [complaints]
+      summary: Create a new complaint
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateComplaintRequest"
+      responses:
+        "201":
+          description: Created complaint
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Complaint"
+
+  /complaints/{id}:
+    get:
+      operationId: getComplaint
+      tags: [complaints]
+      summary: Get complaint by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Complaint details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ComplaintDetail"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /complaints/{id}/respond:
+    post:
+      operationId: respondToComplaint
+      tags: [complaints]
+      summary: Accept or edit AI draft response
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RespondRequest"
+      responses:
+        "200":
+          description: Updated complaint
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Complaint"
+
+  /complaints/{id}/escalate:
+    post:
+      operationId: escalateComplaint
+      tags: [complaints]
+      summary: Escalate complaint
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EscalateRequest"
+      responses:
+        "200":
+          description: Updated complaint
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Complaint"
+
+  /analytics/trends:
+    get:
+      operationId: getAnalyticsTrends
+      tags: [analytics]
+      summary: Get complaint trends
+      responses:
+        "200":
+          description: Trend data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TrendsData"
+
+  /analytics/rootcause:
+    get:
+      operationId: getAnalyticsRootCause
+      tags: [analytics]
+      summary: Get root cause analysis
+      responses:
+        "200":
+          description: Root cause data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RootCauseData"
+
+  /analytics/wordcloud:
+    get:
+      operationId: getWordCloud
+      tags: [analytics]
+      summary: Get word cloud data
+      responses:
+        "200":
+          description: Word cloud data
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/WordCloudItem"
+
+  /analytics/knowledge-graph:
+    get:
+      operationId: getKnowledgeGraph
+      tags: [analytics]
+      summary: Get knowledge graph data
+      responses:
+        "200":
+          description: Knowledge graph data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KnowledgeGraphData"
+
+  /reports/regulatory:
+    get:
+      operationId: downloadRegulatoryReport
+      tags: [analytics]
+      summary: Download RBI regulatory report as CSV
+      responses:
+        "200":
+          description: CSV file
+          content:
+            text/csv:
+              schema:
+                type: string
+
+  /audit-log:
+    get:
+      operationId: getAuditLog
+      tags: [complaints]
+      summary: Get audit log entries
+      responses:
+        "200":
+          description: Audit log
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AuditEntry"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +226,324 @@ components:
       required:
         - status
 
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+      required:
+        - error
+
+    Customer:
+      type: object
+      properties:
+        cif:
+          type: string
+        name:
+          type: string
+        segment:
+          type: string
+          enum: [VIP, Premium, Retail]
+        riskFlags:
+          type: array
+          items:
+            type: string
+        pastComplaintsCount:
+          type: integer
+      required:
+        - cif
+        - name
+        - segment
+        - riskFlags
+        - pastComplaintsCount
+
+    Complaint:
+      type: object
+      properties:
+        id:
+          type: string
+        channel:
+          type: string
+          enum: [Email, WhatsApp, Twitter, Branch, App]
+        timestamp:
+          type: string
+        customer:
+          $ref: "#/components/schemas/Customer"
+        text:
+          type: string
+        translatedText:
+          type: string
+        product:
+          type: string
+        type:
+          type: string
+        severity:
+          type: string
+          enum: [Low, Medium, High, Critical]
+        sentiment:
+          type: string
+          enum: [Positive, Neutral, Negative, Very Negative]
+        sentimentScore:
+          type: number
+        keyIssues:
+          type: array
+          items:
+            type: string
+        duplicateOf:
+          type: string
+          nullable: true
+        slaDeadline:
+          type: string
+        assignedTeam:
+          type: string
+        status:
+          type: string
+          enum: [Open, In Progress, Resolved, Escalated]
+        aiDraft:
+          type: string
+        finalResponse:
+          type: string
+          nullable: true
+      required:
+        - id
+        - channel
+        - timestamp
+        - customer
+        - text
+        - translatedText
+        - product
+        - type
+        - severity
+        - sentiment
+        - sentimentScore
+        - keyIssues
+        - slaDeadline
+        - assignedTeam
+        - status
+        - aiDraft
+
+    ComplaintDetail:
+      allOf:
+        - $ref: "#/components/schemas/Complaint"
+        - type: object
+          properties:
+            history:
+              type: array
+              items:
+                $ref: "#/components/schemas/Complaint"
+          required:
+            - history
+
+    CreateComplaintRequest:
+      type: object
+      properties:
+        channel:
+          type: string
+        text:
+          type: string
+        customerId:
+          type: string
+      required:
+        - channel
+        - text
+        - customerId
+
+    RespondRequest:
+      type: object
+      properties:
+        response:
+          type: string
+        action:
+          type: string
+          enum: [accept, edit]
+      required:
+        - response
+        - action
+
+    EscalateRequest:
+      type: object
+      properties:
+        team:
+          type: string
+        reason:
+          type: string
+      required:
+        - team
+        - reason
+
+    TrendPoint:
+      type: object
+      properties:
+        time:
+          type: string
+        UPI:
+          type: integer
+        CreditCard:
+          type: integer
+        NetBanking:
+          type: integer
+        Loans:
+          type: integer
+        Demat:
+          type: integer
+      required:
+        - time
+        - UPI
+        - CreditCard
+        - NetBanking
+        - Loans
+        - Demat
+
+    TrendsData:
+      type: object
+      properties:
+        timeSeries:
+          type: array
+          items:
+            $ref: "#/components/schemas/TrendPoint"
+        channelBreakdown:
+          type: array
+          items:
+            type: object
+            properties:
+              channel:
+                type: string
+              count:
+                type: integer
+            required:
+              - channel
+              - count
+        totalToday:
+          type: integer
+        resolvedToday:
+          type: integer
+        avgResolutionTime:
+          type: number
+      required:
+        - timeSeries
+        - channelBreakdown
+        - totalToday
+        - resolvedToday
+        - avgResolutionTime
+
+    RootCauseItem:
+      type: object
+      properties:
+        cause:
+          type: string
+        count:
+          type: integer
+        percentage:
+          type: number
+      required:
+        - cause
+        - count
+        - percentage
+
+    RootCauseData:
+      type: object
+      properties:
+        paretoData:
+          type: array
+          items:
+            $ref: "#/components/schemas/RootCauseItem"
+        fishboneCategories:
+          type: array
+          items:
+            type: object
+            properties:
+              category:
+                type: string
+              items:
+                type: array
+                items:
+                  type: string
+            required:
+              - category
+              - items
+        topProduct:
+          type: string
+        topCause:
+          type: string
+      required:
+        - paretoData
+        - fishboneCategories
+        - topProduct
+        - topCause
+
+    WordCloudItem:
+      type: object
+      properties:
+        text:
+          type: string
+        value:
+          type: integer
+      required:
+        - text
+        - value
+
+    KnowledgeGraphData:
+      type: object
+      properties:
+        nodes:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+              label:
+                type: string
+              type:
+                type: string
+              size:
+                type: integer
+            required:
+              - id
+              - label
+              - type
+              - size
+        links:
+          type: array
+          items:
+            type: object
+            properties:
+              source:
+                type: string
+              target:
+                type: string
+              label:
+                type: string
+            required:
+              - source
+              - target
+              - label
+      required:
+        - nodes
+        - links
+
+    AuditEntry:
+      type: object
+      properties:
+        id:
+          type: string
+        timestamp:
+          type: string
+        action:
+          type: string
+        complaintId:
+          type: string
+        actor:
+          type: string
+        hash:
+          type: string
+        details:
+          type: string
+      required:
+        - id
+        - timestamp
+        - action
+        - complaintId
+        - actor
+        - hash
+        - details

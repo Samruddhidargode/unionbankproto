@@ -11,7 +11,7 @@ pnpm workspace monorepo using TypeScript. Each package manages its own dependenc
 - **Package manager**: pnpm
 - **TypeScript version**: 5.9
 - **API framework**: Express 5
-- **Database**: PostgreSQL + Drizzle ORM
+- **Database**: In-memory (mock data) — no PostgreSQL required for this prototype
 - **Validation**: Zod (`zod/v4`), `drizzle-zod`
 - **API codegen**: Orval (from OpenAPI spec)
 - **Build**: esbuild (CJS bundle)
@@ -21,76 +21,71 @@ pnpm workspace monorepo using TypeScript. Each package manages its own dependenc
 ```text
 artifacts-monorepo/
 ├── artifacts/              # Deployable applications
-│   └── api-server/         # Express API server
+│   ├── api-server/         # Express API server
+│   └── sampark-setu/       # React frontend (main app at /)
 ├── lib/                    # Shared libraries
 │   ├── api-spec/           # OpenAPI spec + Orval codegen config
 │   ├── api-client-react/   # Generated React Query hooks
 │   ├── api-zod/            # Generated Zod schemas from OpenAPI
 │   └── db/                 # Drizzle ORM schema + DB connection
-├── scripts/                # Utility scripts (single workspace package)
-│   └── src/                # Individual .ts scripts, run via `pnpm --filter @workspace/scripts run <script>`
-├── pnpm-workspace.yaml     # pnpm workspace (artifacts/*, lib/*, lib/integrations/*, scripts)
-├── tsconfig.base.json      # Shared TS options (composite, bundler resolution, es2022)
+├── scripts/                # Utility scripts
+├── pnpm-workspace.yaml     # pnpm workspace
+├── tsconfig.base.json      # Shared TS options
 ├── tsconfig.json           # Root TS project references
-└── package.json            # Root package with hoisted devDeps
+└── package.json            # Root package
 ```
+
+## Application: Sampark Setu
+
+A banking complaint management system prototype for hackathon demonstration.
+
+### Features
+
+1. **Omni-Channel Complaint Ingestion Simulator** — generate complaints from Email, WhatsApp, Twitter, Branch, App channels. Supports auto-streaming every 5 seconds.
+2. **Agent Workspace** — full complaint detail view with 360° customer profile, AI draft responses, SLA countdown timers (color-coded), escalation workflows.
+3. **Analytics Dashboard** — real-time trend charts (recharts), Pareto root cause analysis, word cloud of issues, knowledge graph (SVG force simulation), fishbone diagram.
+4. **Regulatory Reporting** — one-click download of RBI-compliant CSV.
+5. **Audit Trail** — every action logged with timestamp + mock SHA-256 hash.
+
+### Mock Data
+
+Pre-loaded with 10 sample complaints covering UPI, Credit Card, Net Banking, Loans, and Demat products with realistic Hinglish text, sentiment scores, severity levels, and SLA deadlines.
+
+### Screens
+
+- `/` — Ingestion Simulator + Live Queue
+- `/workspace` — Agent Workspace (click complaint to view detail)
+- `/analytics` — Analytics & Root Cause Dashboard
+
+## API Routes (Express)
+
+All routes are at `/api` prefix:
+
+- `GET /api/healthz`
+- `GET /api/complaints` — list all (polls every 5s)
+- `POST /api/complaints` — create complaint (with mock AI classification)
+- `GET /api/complaints/:id` — detail + customer history
+- `POST /api/complaints/:id/respond` — accept/edit AI draft
+- `POST /api/complaints/:id/escalate` — escalate to team
+- `GET /api/analytics/trends` — time series data (polls every 3s)
+- `GET /api/analytics/rootcause` — Pareto + fishbone data
+- `GET /api/analytics/wordcloud` — word cloud data
+- `GET /api/analytics/knowledge-graph` — graph nodes/links
+- `GET /api/reports/regulatory` — CSV download
+- `GET /api/audit-log` — action log
+
+## Frontend Libraries
+
+- **recharts** — line, bar, composed charts
+- **zustand** — global state (selected complaint, audit log, active tab)
+- **framer-motion** — animations
+- **date-fns** — SLA countdown formatting
+- **clsx** + **tailwind-merge** — className utilities
+- **wouter** — routing
+- **@tanstack/react-query** — data fetching with polling
 
 ## TypeScript & Composite Projects
 
-Every package extends `tsconfig.base.json` which sets `composite: true`. The root `tsconfig.json` lists all packages as project references. This means:
-
-- **Always typecheck from the root** — run `pnpm run typecheck` (which runs `tsc --build --emitDeclarationOnly`). This builds the full dependency graph so that cross-package imports resolve correctly. Running `tsc` inside a single package will fail if its dependencies haven't been built yet.
-- **`emitDeclarationOnly`** — we only emit `.d.ts` files during typecheck; actual JS bundling is handled by esbuild/tsx/vite...etc, not `tsc`.
-- **Project references** — when package A depends on package B, A's `tsconfig.json` must list B in its `references` array. `tsc --build` uses this to determine build order and skip up-to-date packages.
-
-## Root Scripts
-
-- `pnpm run build` — runs `typecheck` first, then recursively runs `build` in all packages that define it
-- `pnpm run typecheck` — runs `tsc --build --emitDeclarationOnly` using project references
-
-## Packages
-
-### `artifacts/api-server` (`@workspace/api-server`)
-
-Express 5 API server. Routes live in `src/routes/` and use `@workspace/api-zod` for request and response validation and `@workspace/db` for persistence.
-
-- Entry: `src/index.ts` — reads `PORT`, starts Express
-- App setup: `src/app.ts` — mounts CORS, JSON/urlencoded parsing, routes at `/api`
-- Routes: `src/routes/index.ts` mounts sub-routers; `src/routes/health.ts` exposes `GET /health` (full path: `/api/health`)
-- Depends on: `@workspace/db`, `@workspace/api-zod`
-- `pnpm --filter @workspace/api-server run dev` — run the dev server
-- `pnpm --filter @workspace/api-server run build` — production esbuild bundle (`dist/index.cjs`)
-- Build bundles an allowlist of deps (express, cors, pg, drizzle-orm, zod, etc.) and externalizes the rest
-
-### `lib/db` (`@workspace/db`)
-
-Database layer using Drizzle ORM with PostgreSQL. Exports a Drizzle client instance and schema models.
-
-- `src/index.ts` — creates a `Pool` + Drizzle instance, exports schema
-- `src/schema/index.ts` — barrel re-export of all models
-- `src/schema/<modelname>.ts` — table definitions with `drizzle-zod` insert schemas (no models definitions exist right now)
-- `drizzle.config.ts` — Drizzle Kit config (requires `DATABASE_URL`, automatically provided by Replit)
-- Exports: `.` (pool, db, schema), `./schema` (schema only)
-
-Production migrations are handled by Replit when publishing. In development, we just use `pnpm --filter @workspace/db run push`, and we fallback to `pnpm --filter @workspace/db run push-force`.
-
-### `lib/api-spec` (`@workspace/api-spec`)
-
-Owns the OpenAPI 3.1 spec (`openapi.yaml`) and the Orval config (`orval.config.ts`). Running codegen produces output into two sibling packages:
-
-1. `lib/api-client-react/src/generated/` — React Query hooks + fetch client
-2. `lib/api-zod/src/generated/` — Zod schemas
-
-Run codegen: `pnpm --filter @workspace/api-spec run codegen`
-
-### `lib/api-zod` (`@workspace/api-zod`)
-
-Generated Zod schemas from the OpenAPI spec (e.g. `HealthCheckResponse`). Used by `api-server` for response validation.
-
-### `lib/api-client-react` (`@workspace/api-client-react`)
-
-Generated React Query hooks and fetch client from the OpenAPI spec (e.g. `useHealthCheck`, `healthCheck`).
-
-### `scripts` (`@workspace/scripts`)
-
-Utility scripts package. Each script is a `.ts` file in `src/` with a corresponding npm script in `package.json`. Run scripts via `pnpm --filter @workspace/scripts run <script>`. Scripts can import any workspace package (e.g., `@workspace/db`) by adding it as a dependency in `scripts/package.json`.
+- **Always typecheck from the root** — `pnpm run typecheck`
+- Run codegen: `pnpm --filter @workspace/api-spec run codegen`
+- Dev server: `pnpm --filter @workspace/api-server run dev`

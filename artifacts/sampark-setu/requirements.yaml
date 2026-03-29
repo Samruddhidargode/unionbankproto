@@ -1,0 +1,21 @@
+packages:
+  "recharts": "Dashboard analytics charts and data visualization"
+  "framer-motion": "Page transitions, micro-interactions, and layout animations"
+  "zustand": "Lightweight global state management for UI states"
+  "date-fns": "Human-readable date formatting and SLA countdown calculations"
+  "clsx": "Utility for conditionally joining classNames"
+  "tailwind-merge": "Utility to resolve Tailwind CSS class conflicts"
+
+images:
+  - path: "artifacts/sampark-setu/public/images/fintech-bg.png"
+    description: "Abstract, deep navy and teal gradient mesh background, extremely subtle and professional, reminiscent of enterprise fintech dashboards, geometric lines"
+    aspect_ratio: "16:9"
+  - path: "artifacts/sampark-setu/public/images/logo.png"
+    description: "Modern, minimal geometric logo for a banking app named Sampark Setu, using teal and white colors, transparent background, solid shapes"
+    aspect_ratio: "1:1"
+
+notes:
+  - App relies on `@workspace/api-client-react` for React Query hooks
+  - Zustand is used for purely UI-driven global state (audit log, selected items)
+  - SLA Timers are calculated client-side based on the `slaDeadline` ISO string
+  - Dark mode is enforced by default via CSS variables to meet the enterprise fintech aesthetic
