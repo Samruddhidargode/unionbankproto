@@ -24,7 +24,14 @@ router.get("/complaints", (_req, res) => {
 
 router.post("/complaints", (req, res) => {
   const body = CreateComplaintBody.parse(req.body);
-  const complaint = createComplaintFromInput(body.channel, body.text, body.customerId);
+  const complaint = createComplaintFromInput(
+    body.channel,
+    body.text,
+    body.customerId,
+    body.subChannel ?? undefined,
+    body.refId ?? undefined,
+    body.metadata as Record<string, unknown> ?? undefined
+  );
   res.status(201).json(complaint);
 });
 

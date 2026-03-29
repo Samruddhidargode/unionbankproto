@@ -19,7 +19,21 @@ export const HealthCheckResponse = zod.object({
  */
 export const ListComplaintsResponseItem = zod.object({
   id: zod.string(),
-  channel: zod.enum(["Email", "WhatsApp", "Twitter", "Branch", "App"]),
+  channel: zod.enum([
+    "Email",
+    "WhatsApp",
+    "Twitter",
+    "Branch",
+    "App",
+    "Portal",
+    "SMS",
+    "Phone",
+    "CPGRAMS",
+    "INGRAM",
+    "Ombudsman",
+  ]),
+  subChannel: zod.string().nullish(),
+  refId: zod.string().nullish(),
   timestamp: zod.string(),
   customer: zod.object({
     cif: zod.string(),
@@ -50,8 +64,11 @@ export const ListComplaintsResponse = zod.array(ListComplaintsResponseItem);
  */
 export const CreateComplaintBody = zod.object({
   channel: zod.string(),
+  subChannel: zod.string().optional(),
   text: zod.string(),
   customerId: zod.string(),
+  refId: zod.string().nullish(),
+  metadata: zod.record(zod.string(), zod.unknown()).nullish(),
 });
 
 /**
@@ -64,7 +81,21 @@ export const GetComplaintParams = zod.object({
 export const GetComplaintResponse = zod
   .object({
     id: zod.string(),
-    channel: zod.enum(["Email", "WhatsApp", "Twitter", "Branch", "App"]),
+    channel: zod.enum([
+      "Email",
+      "WhatsApp",
+      "Twitter",
+      "Branch",
+      "App",
+      "Portal",
+      "SMS",
+      "Phone",
+      "CPGRAMS",
+      "INGRAM",
+      "Ombudsman",
+    ]),
+    subChannel: zod.string().nullish(),
+    refId: zod.string().nullish(),
     timestamp: zod.string(),
     customer: zod.object({
       cif: zod.string(),
@@ -93,7 +124,21 @@ export const GetComplaintResponse = zod
       history: zod.array(
         zod.object({
           id: zod.string(),
-          channel: zod.enum(["Email", "WhatsApp", "Twitter", "Branch", "App"]),
+          channel: zod.enum([
+            "Email",
+            "WhatsApp",
+            "Twitter",
+            "Branch",
+            "App",
+            "Portal",
+            "SMS",
+            "Phone",
+            "CPGRAMS",
+            "INGRAM",
+            "Ombudsman",
+          ]),
+          subChannel: zod.string().nullish(),
+          refId: zod.string().nullish(),
           timestamp: zod.string(),
           customer: zod.object({
             cif: zod.string(),
@@ -140,7 +185,21 @@ export const RespondToComplaintBody = zod.object({
 
 export const RespondToComplaintResponse = zod.object({
   id: zod.string(),
-  channel: zod.enum(["Email", "WhatsApp", "Twitter", "Branch", "App"]),
+  channel: zod.enum([
+    "Email",
+    "WhatsApp",
+    "Twitter",
+    "Branch",
+    "App",
+    "Portal",
+    "SMS",
+    "Phone",
+    "CPGRAMS",
+    "INGRAM",
+    "Ombudsman",
+  ]),
+  subChannel: zod.string().nullish(),
+  refId: zod.string().nullish(),
   timestamp: zod.string(),
   customer: zod.object({
     cif: zod.string(),
@@ -179,7 +238,21 @@ export const EscalateComplaintBody = zod.object({
 
 export const EscalateComplaintResponse = zod.object({
   id: zod.string(),
-  channel: zod.enum(["Email", "WhatsApp", "Twitter", "Branch", "App"]),
+  channel: zod.enum([
+    "Email",
+    "WhatsApp",
+    "Twitter",
+    "Branch",
+    "App",
+    "Portal",
+    "SMS",
+    "Phone",
+    "CPGRAMS",
+    "INGRAM",
+    "Ombudsman",
+  ]),
+  subChannel: zod.string().nullish(),
+  refId: zod.string().nullish(),
   timestamp: zod.string(),
   customer: zod.object({
     cif: zod.string(),

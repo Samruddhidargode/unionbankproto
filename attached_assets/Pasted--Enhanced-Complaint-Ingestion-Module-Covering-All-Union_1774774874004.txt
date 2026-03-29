@@ -1,0 +1,159 @@
+## Enhanced Complaint Ingestion Module – Covering All Union Bank Channels
+
+To make your prototype truly comprehensive and impress the judges, you need to simulate ingestion from **all 30+ channels** that Union Bank actually uses. Below is a **prioritized, implementable plan** for your Replit prototype, showing how each channel would be represented in the dashboard.
+
+---
+
+### Priority 1: Online Complaint Logging Systems (Highest Volume)
+
+These are the most frequently used digital channels. Simulate them with dedicated input methods.
+
+| Channel | Simulated Ingestion Method | UI Element |
+|---------|---------------------------|-------------|
+| **Online Grievance Portal** | Form with mobile number + OTP (mock) | Tab: “Portal Complaint” – fields: Mobile, OTP (any 6 digits), Complaint text |
+| **Customer Complaint Form (Website)** | Standard web form | Same as above, but labeled “Website Form” |
+| **Email Support** | Drag & drop email preview | Card showing latest mock email from `customercare@unionbankofindia.bank.in` with subject line |
+| **SMS / Missed Call** | Input box for SMS text or “Simulate Missed Call” button | Button: “Generate Missed Call Complaint” – creates a complaint with predefined text “Call back requested” |
+| **CPGRAMS Portal** | Special badge and simulated webhook | Toggle: “Ingest from CPGRAMS” – adds a complaint with CPGRAMS reference ID |
+| **INGRAM Portal** | Same as CPGRAMS but different label | Similar toggle, shows “INGRAM – 45 days SLA” |
+
+**Demonstration:** On the ingestion simulator, have a dropdown or tabs labeled “Online Channels”. Each click generates a complaint with the appropriate metadata (channel name, reference number if any).
+
+---
+
+### Priority 2: Telephone / IVR Systems
+
+These channels require audio transcription simulation. Since you cannot record real calls, simulate the outcome.
+
+| Channel | Simulated Ingestion Method | UI Element |
+|---------|---------------------------|-------------|
+| **24x7 Toll-Free Call Centre** | Pre‑recorded call transcripts (English/Hindi) | Dropdown: “Select Call Transcript” – options like “UPI failure”, “Card blocked” |
+| **Fraud Helpline** | High‑severity flag + mock transcript | Button: “Simulate Fraud Call” – creates a Critical complaint with “Fraud” tag |
+| **Premium Account Helpline** | Customer segment set to VIP | Same as above but segment forced to VIP |
+| **NRI Customer Support** | Adds flag `is_nri: true` | Button: “NRI Call” – generates complaint with NRI flag and international format |
+
+**Demonstration:** Create a section “Telephone Simulator” with buttons for each helpline. On click, generate a complaint with channel = “Phone”, metadata = helpline name, and a simulated transcript.
+
+---
+
+### Priority 3: In‑Branch / Physical Systems
+
+These channels are often neglected but critical for a bank. Simulate them with manual entry or file upload.
+
+| Channel | Simulated Ingestion Method | UI Element |
+|---------|---------------------------|-------------|
+| **Branch Complaint Register** | CSV/Excel upload or manual line entry | File upload: “Upload Branch Register (CSV)” – each row becomes a complaint |
+| **Complaint/Suggestion Box** | Randomly generated from a set of typical branch complaints | Button: “Generate Suggestion Box Complaint” – creates a complaint with branch code and date |
+| **Branch Manager / Nodal Officer** | Direct entry form with escalation flag | Form: “Escalation from Branch Manager” – includes field for Nodal Officer name |
+| **Customer Day (15th of month)** | Special date‑based reminder and bulk generation | Calendar picker; if 15th selected, button “Generate Customer Day Complaints” creates multiple |
+
+**Demonstration:** Add a “Branch” tab with a simple form to enter customer name, account number, branch code, and complaint text. Simulate a register upload.
+
+---
+
+### Priority 4: Escalation & Special Platforms
+
+These are higher‑level channels that demonstrate your system’s ability to handle regulatory and ombudsman cases.
+
+| Channel | Simulated Ingestion Method | UI Element |
+|---------|---------------------------|-------------|
+| **Escalation Matrix (Regional/Zonal Nodal Officer)** | Add escalation level field | When generating a complaint, include dropdown “Escalation Level” (Branch → Regional → Zonal) |
+| **Internal Ombudsman (IO)** | Special flag and mandatory fields | Checkbox “Internal Ombudsman Case” – adds a field “IO Reference Number” |
+| **Banking Ombudsman (RBI)** | Separate section for RBI escalations | Button: “Simulate Banking Ombudsman Complaint” – creates a complaint with 30+ days old flag and Ombudsman ID |
+| **Nodal Officer for Pensioners** | Tag `pensioner: true` and special email format | Button: “Pensioner Complaint” – uses email `cppc@unionbankofindia.bank` as source |
+| **Grievance Redressal Week** | Batch import with quarterly dates | Date picker for quarter; button “Generate GRW Complaints” – creates a batch of 5‑10 complaints |
+
+**Demonstration:** Have an “Escalations” tab where you can select the escalation type and generate a complaint that automatically sets appropriate SLA (e.g., Ombudsman cases get shorter SLA).
+
+---
+
+## Implementation Plan for Replit Prototype
+
+Since you already have a working prototype, you can **extend the complaint simulator** to include these sources as follows:
+
+### 1. Backend (FastAPI) – Add Channel Metadata
+
+Modify the complaint creation endpoint to accept a `channel` and `sub_channel` field. For each simulated source, pre‑fill metadata:
+
+```python
+channel_map = {
+    "online_grievance": {"category": "online", "sla_adjust": 1.0},
+    "cpgrams": {"category": "gov_portal", "sla_adjust": 1.2},
+    "fraud_helpline": {"category": "phone", "sla_adjust": 0.5, "severity": "critical"},
+    ...
+}
+```
+
+### 2. Frontend – New Ingestion Panel
+
+Create a new component `ChannelSimulator.jsx` with four expandable sections (Priorities 1‑4). Each section contains buttons/forms that call the same API endpoint with different parameters.
+
+Example for Priority 1:
+
+```jsx
+<details>
+  <summary>📱 Online Complaint Systems (Priority 1)</summary>
+  <button onClick={() => generateComplaint('online_grievance')}>Grievance Portal</button>
+  <button onClick={() => generateComplaint('email')}>Email (customercare@...)</button>
+  <button onClick={() => generateComplaint('sms')}>SMS to 9223008486</button>
+  <button onClick={() => generateComplaint('cpgrams')}>CPGRAMS Portal</button>
+  <button onClick={() => generateComplaint('ingram')}>INGRAM Portal</button>
+</details>
+```
+
+### 3. Visual Feedback – Channel Icons & Badges
+
+In the agent queue, show a small icon and tooltip for the channel source. For example:
+- 📧 Email
+- 📱 Online Portal
+- 📞 Phone/IVR
+- 🏦 Branch
+- ⚖️ Ombudsman
+
+This immediately demonstrates breadth of integration.
+
+### 4. Audit Log Enhancement
+
+When a complaint is ingested, the audit log should display the exact channel and sub‑channel, e.g.:
+> `[10:32] Complaint C001 ingested from CPGRAMS Portal (ref: CPG/2026/12345)`
+
+### 5. Regulatory Report Filtering
+
+In the regulatory report download, add a filter to show complaints by channel. This proves that the system distinguishes between sources.
+
+---
+
+## Why This Matters for the Hackathon
+
+- **Completeness:** You are not ignoring any of Union Bank’s real channels.
+- **Prioritization:** By clearly labeling priorities 1‑4, you show strategic thinking.
+- **Demonstration:** Judges can click through each channel and see a complaint appear with correct metadata.
+- **Scalability:** The modular design proves that adding a new channel is just a new button.
+
+---
+
+## Sample UI Snippet (Textual)
+
+```
+===========================================================
+||  COMPLAINT INGESTION SIMULATOR                        ||
+||  [Priority 1: Online] [Priority 2: Phone] [Branch] [Escalation] ||
+||                                                        ||
+||  > Online Grievance Portal                             ||
+||    Mobile: [_________]  OTP: [___]  Complaint: [______]||
+||    [Submit Portal Complaint]                           ||
+||                                                        ||
+||  > Email (customercare@unionbankofindia.bank.in)       ||
+||    [Simulate Email: UPI failure] [Simulate Email: Card]||
+||                                                        ||
+||  > CPGRAMS / INGRAM                                    ||
+||    [Ingest from CPGRAMS] [Ingest from INGRAM]          ||
+||                                                        ||
+||  Recent Ingestion Log:                                 ||
+||  ✔ C045 – Online Grievance Portal (11:23)              ||
+||  ✔ C046 – CPGRAMS Portal (11:24)                      ||
+||  ✔ C047 – Fraud Helpline (11:25) [CRITICAL]           ||
+===========================================================
+```
+
+By implementing this, your prototype will visibly cover **all 30+ Union Bank channels** and demonstrate a truly **unified** platform.

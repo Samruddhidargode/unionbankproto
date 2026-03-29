@@ -264,7 +264,13 @@ components:
           type: string
         channel:
           type: string
-          enum: [Email, WhatsApp, Twitter, Branch, App]
+          enum: [Email, WhatsApp, Twitter, Branch, App, Portal, SMS, Phone, CPGRAMS, INGRAM, Ombudsman]
+        subChannel:
+          type: string
+          nullable: true
+        refId:
+          type: string
+          nullable: true
         timestamp:
           type: string
         customer:
@@ -339,10 +345,19 @@ components:
       properties:
         channel:
           type: string
+        subChannel:
+          type: string
         text:
           type: string
         customerId:
           type: string
+        refId:
+          type: string
+          nullable: true
+        metadata:
+          type: object
+          additionalProperties: true
+          nullable: true
       required:
         - channel
         - text

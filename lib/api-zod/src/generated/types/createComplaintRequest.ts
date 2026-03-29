@@ -5,9 +5,13 @@
  * Sampark Setu API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { CreateComplaintRequestMetadata } from "./createComplaintRequestMetadata";
 
 export interface CreateComplaintRequest {
   channel: string;
+  subChannel?: string;
   text: string;
   customerId: string;
+  refId?: string | null;
+  metadata?: CreateComplaintRequestMetadata;
 }

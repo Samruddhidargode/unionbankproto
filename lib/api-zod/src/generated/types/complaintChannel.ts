@@ -15,4 +15,10 @@ export const ComplaintChannel = {
   Twitter: "Twitter",
   Branch: "Branch",
   App: "App",
+  Portal: "Portal",
+  SMS: "SMS",
+  Phone: "Phone",
+  CPGRAMS: "CPGRAMS",
+  INGRAM: "INGRAM",
+  Ombudsman: "Ombudsman",
 } as const;

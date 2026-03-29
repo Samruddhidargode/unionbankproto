@@ -8,9 +8,13 @@ export interface Customer {
   pastComplaintsCount: number;
 }
 
+export type ChannelType = "Email" | "WhatsApp" | "Twitter" | "Branch" | "App" | "Portal" | "SMS" | "Phone" | "CPGRAMS" | "INGRAM" | "Ombudsman";
+
 export interface Complaint {
   id: string;
-  channel: "Email" | "WhatsApp" | "Twitter" | "Branch" | "App";
+  channel: ChannelType;
+  subChannel: string | null;
+  refId: string | null;
   timestamp: string;
   customer: Customer;
   text: string;
@@ -186,57 +190,131 @@ function addAuditEntry(action: string, complaintId: string, details: string) {
   if (auditLog.length > 100) auditLog.pop();
 }
 
-export function createComplaintFromInput(channel: string, text: string, customerId: string): Complaint {
+// Channel metadata: SLA multiplier and severity override per channel
+const channelMeta: Record<string, { slaMultiplier: number; severityOverride?: Complaint["severity"]; team?: string }> = {
+  "Portal":      { slaMultiplier: 1.0 },
+  "Email":       { slaMultiplier: 1.0 },
+  "SMS":         { slaMultiplier: 1.5 },
+  "WhatsApp":    { slaMultiplier: 1.0 },
+  "Twitter":     { slaMultiplier: 0.5 }, // Social media — faster SLA
+  "App":         { slaMultiplier: 1.0 },
+  "Branch":      { slaMultiplier: 1.2 },
+  "Phone":       { slaMultiplier: 0.8 },
+  "CPGRAMS":     { slaMultiplier: 0.7, team: "Regulatory Compliance Team" },
+  "INGRAM":      { slaMultiplier: 0.6, team: "Regulatory Compliance Team" },
+  "Ombudsman":   { slaMultiplier: 0.3, severityOverride: "Critical", team: "Legal & Ombudsman Cell" },
+};
+
+const subChannelTexts: Record<string, string> = {
+  "Fraud Helpline":         "I received a call from someone posing as a bank official asking for my OTP. I suspect phishing fraud on my account.",
+  "Premium Helpline":       "As a premium customer, I expect priority service. My account has been blocked without any notice or explanation.",
+  "NRI Helpline":           "I am an NRI customer. My remittance from US has not been credited to my account for 5 days. SWIFT ref: SWT2026.",
+  "Branch Register":        "Customer visited branch and lodged complaint regarding passbook not being updated for 2 months.",
+  "Suggestion Box":         "ATM at MG Road branch frequently runs out of cash. Needs replenishment twice a day.",
+  "Branch Manager":         "Escalation from Branch Manager: Customer has been waiting 10 days for loan disbursement after all documents submitted.",
+  "Customer Day":           "Complaint raised on 15th Customer Day: Net banking not accessible from mobile browser.",
+  "Internal Ombudsman":     "IO escalation: Customer complaint unresolved for over 30 days. Bank has failed to provide adequate redressal.",
+  "Banking Ombudsman (RBI)":"RBI Ombudsman case: Customer claims Rs. 45,000 fraudulent withdrawal. Bank denied liability. Escalated to RBI.",
+  "Nodal Officer (Pensioner)":"Pensioner complaint via CPPC: Pension not credited for 2nd consecutive month.",
+  "Grievance Redressal Week":"Batch complaint from GRW: Multiple customers reporting delayed NEFT credits.",
+  "CPGRAMS Portal":         "CPGRAMS registered complaint: Loan account closure not processed despite full repayment 3 months ago.",
+  "INGRAM Portal":          "INGRAM complaint (45-day SLA): Account frozen without prior intimation. Customer demands immediate resolution.",
+};
+
+function generateRefId(channel: string): string {
+  const prefixMap: Record<string, string> = {
+    "CPGRAMS": "CPG/2026/",
+    "INGRAM": "ING/2026/",
+    "Ombudsman": "BO/MUM/2026/",
+    "Portal": "GRP/",
+    "SMS": "SMS/",
+    "Phone": "IVR/",
+    "Email": "EML/",
+  };
+  const prefix = prefixMap[channel] || "REF/";
+  return prefix + Math.floor(Math.random() * 90000 + 10000).toString();
+}
+
+export function createComplaintFromInput(
+  channel: string,
+  text: string,
+  customerId: string,
+  subChannel?: string,
+  refId?: string | null,
+  metadata?: Record<string, unknown> | null
+): Complaint {
+  // Pick product template from text keywords or random
   const template = complaintTemplates.find(t =>
     text.toLowerCase().includes(t.product.toLowerCase().replace(" ", ""))
   ) || complaintTemplates[Math.floor(Math.random() * complaintTemplates.length)];
 
-  const customer = customers.find(c => c.cif === customerId) || customers[Math.floor(Math.random() * customers.length)];
+  // Special NRI or pensioner customer overrides
+  let customer = customers.find(c => c.cif === customerId) || customers[Math.floor(Math.random() * customers.length)];
+  if (subChannel === "NRI Helpline") {
+    customer = { ...customer, segment: "VIP", riskFlags: [...customer.riskFlags, "NRI"] };
+  }
+  if (subChannel === "Premium Helpline") {
+    customer = { ...customer, segment: "VIP" };
+  }
+  if (subChannel === "Nodal Officer (Pensioner)") {
+    customer = { ...customer, riskFlags: [...customer.riskFlags, "Pensioner"] };
+  }
+
   const id = `C${String(complaintCounter++).padStart(3, "0")}`;
 
+  // Channel-specific SLA
+  const meta = channelMeta[channel] || { slaMultiplier: 1.0 };
+  let baseSeverity = meta.severityOverride || template.severity;
+  if (subChannel === "Fraud Helpline") baseSeverity = "Critical";
+
+  const baseSlaHours: Record<string, number> = { Critical: 1, High: 4, Medium: 8, Low: 24 };
   const sla = new Date();
-  if (template.severity === "Critical") sla.setHours(sla.getHours() + 1);
-  else if (template.severity === "High") sla.setHours(sla.getHours() + 4);
-  else if (template.severity === "Medium") sla.setHours(sla.getHours() + 8);
-  else sla.setHours(sla.getHours() + 24);
+  sla.setHours(sla.getHours() + Math.round(baseSlaHours[baseSeverity] * meta.slaMultiplier));
 
   const existingSimilar = complaints.find(c =>
     c.product === template.product && c.status !== "Resolved" && c.id !== id
   );
 
-  const aiDraftTemplate = template.aiDrafts[Math.floor(Math.random() * template.aiDrafts.length)];
-  const aiDraft = aiDraftTemplate
+  const aiDraft = template.aiDrafts[Math.floor(Math.random() * template.aiDrafts.length)]
     .replace("{name}", customer.name)
     .replace("{id}", id);
+
+  const generatedRefId = refId ?? (["CPGRAMS", "INGRAM", "Ombudsman", "Portal", "Phone", "SMS"].includes(channel)
+    ? generateRefId(channel)
+    : null);
 
   const complaint: Complaint = {
     id,
     channel: channel as Complaint["channel"],
+    subChannel: subChannel ?? null,
+    refId: generatedRefId,
     timestamp: new Date().toISOString(),
     customer,
     text,
     translatedText: template.translated[Math.floor(Math.random() * template.translated.length)],
     product: template.product,
     type: template.type,
-    severity: template.severity,
-    sentiment: template.sentiment,
+    severity: baseSeverity,
+    sentiment: baseSeverity === "Critical" ? "Very Negative" : template.sentiment,
     sentimentScore: template.sentimentScore + (Math.random() * 0.1 - 0.05),
     keyIssues: template.keyIssues,
     duplicateOf: existingSimilar?.id ?? null,
     slaDeadline: sla.toISOString(),
-    assignedTeam: template.teams[Math.floor(Math.random() * template.teams.length)],
+    assignedTeam: meta.team || template.teams[Math.floor(Math.random() * template.teams.length)],
     status: "Open",
     aiDraft,
     finalResponse: null,
   };
 
   complaints.push(complaint);
-  addAuditEntry("COMPLAINT_CREATED", id, `New ${template.product} complaint from ${customer.name} via ${channel}`);
+  const auditDetail = `New ${template.product} complaint from ${customer.name} via ${subChannel || channel}${generatedRefId ? ` (Ref: ${generatedRefId})` : ""}`;
+  addAuditEntry("COMPLAINT_CREATED", id, auditDetail);
   return complaint;
 }
 
 function seedInitialComplaints() {
-  const channels: Complaint["channel"][] = ["Email", "WhatsApp", "Twitter", "Branch", "App"];
+  const channels: Complaint["channel"][] = ["Email", "WhatsApp", "Twitter", "Branch", "App", "Portal", "Phone", "CPGRAMS"];
+  const subChannels = [null, null, null, "Branch Register", null, "Online Grievance Portal", "24x7 Call Centre", "CPGRAMS Portal"];
 
   complaintTemplates.forEach((template, idx) => {
     const customer = customers[idx % customers.length];
@@ -246,14 +324,18 @@ function seedInitialComplaints() {
     const hoursMap: Record<string, number> = { Critical: 1, High: 4, Medium: 8, Low: 24 };
     sla.setHours(sla.getHours() + hoursMap[template.severity] - Math.floor(Math.random() * 2));
 
-    const aiDraftTemplate = template.aiDrafts[0];
-    const aiDraft = aiDraftTemplate
+    const aiDraft = template.aiDrafts[0]
       .replace("{name}", customer.name)
       .replace("{id}", id);
 
+    const ch = channels[idx % channels.length];
+    const sub = subChannels[idx % subChannels.length];
+
     const complaint: Complaint = {
       id,
-      channel: channels[idx % channels.length],
+      channel: ch,
+      subChannel: sub,
+      refId: ["CPGRAMS", "Portal", "Phone"].includes(ch) ? generateRefId(ch) : null,
       timestamp: new Date(Date.now() - Math.random() * 3600000).toISOString(),
       customer,
       text: template.texts[0],
@@ -273,10 +355,13 @@ function seedInitialComplaints() {
     };
 
     complaints.push(complaint);
-    addAuditEntry("COMPLAINT_CREATED", id, `Seeded ${template.product} complaint from ${customer.name}`);
+    addAuditEntry("COMPLAINT_CREATED", id, `Seeded ${template.product} complaint from ${customer.name} via ${sub || ch}`);
   });
 
-  // Add a few more varied complaints
+  // Add varied complaints including escalation channels
+  const extraChannels: Complaint["channel"][] = ["INGRAM", "Ombudsman", "SMS", "Twitter", "WhatsApp"];
+  const extraSubs = ["INGRAM Portal", "Banking Ombudsman (RBI)", null, null, null];
+
   for (let i = 0; i < 5; i++) {
     const template = complaintTemplates[i % complaintTemplates.length];
     const customer = customers[(i + 5) % customers.length];
@@ -290,29 +375,34 @@ function seedInitialComplaints() {
       .replace("{name}", customer.name)
       .replace("{id}", id);
 
+    const ch = extraChannels[i % extraChannels.length];
+    const sub = extraSubs[i % extraSubs.length];
+
     const complaint: Complaint = {
       id,
-      channel: channels[(i + 2) % channels.length],
+      channel: ch,
+      subChannel: sub,
+      refId: ["INGRAM", "Ombudsman"].includes(ch) ? generateRefId(ch) : null,
       timestamp: new Date(Date.now() - Math.random() * 7200000).toISOString(),
       customer,
       text: template.texts[Math.min(i % template.texts.length, template.texts.length - 1)],
       translatedText: template.translated[Math.min(i % template.translated.length, template.translated.length - 1)],
       product: template.product,
       type: template.type,
-      severity: i % 4 === 0 ? "Critical" : template.severity,
-      sentiment: template.sentiment,
+      severity: i === 0 ? "Critical" : i === 1 ? "Critical" : template.severity,
+      sentiment: i < 2 ? "Very Negative" : template.sentiment,
       sentimentScore: template.sentimentScore,
       keyIssues: template.keyIssues,
       duplicateOf: i < 3 ? complaints[i]?.id ?? null : null,
       slaDeadline: sla.toISOString(),
-      assignedTeam: template.teams[0],
-      status: i === 1 ? "Resolved" : i === 3 ? "Escalated" : "Open",
+      assignedTeam: i < 2 ? "Legal & Ombudsman Cell" : template.teams[0],
+      status: i === 2 ? "Resolved" : i === 4 ? "Escalated" : "Open",
       aiDraft,
-      finalResponse: i === 1 ? "Issue has been resolved and refund processed." : null,
+      finalResponse: i === 2 ? "Issue has been resolved and refund processed." : null,
     };
 
     complaints.push(complaint);
-    addAuditEntry("COMPLAINT_CREATED", id, `Seeded additional ${template.product} complaint`);
+    addAuditEntry("COMPLAINT_CREATED", id, `Seeded ${template.product} complaint via ${sub || ch}`);
   }
 }
 

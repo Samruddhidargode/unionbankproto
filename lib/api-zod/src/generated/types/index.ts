@@ -14,6 +14,7 @@ export * from "./complaintSentiment";
 export * from "./complaintSeverity";
 export * from "./complaintStatus";
 export * from "./createComplaintRequest";
+export * from "./createComplaintRequestMetadata";
 export * from "./customer";
 export * from "./customerSegment";
 export * from "./errorResponse";

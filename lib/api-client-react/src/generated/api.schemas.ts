@@ -39,6 +39,12 @@ export const ComplaintChannel = {
   Twitter: "Twitter",
   Branch: "Branch",
   App: "App",
+  Portal: "Portal",
+  SMS: "SMS",
+  Phone: "Phone",
+  CPGRAMS: "CPGRAMS",
+  INGRAM: "INGRAM",
+  Ombudsman: "Ombudsman",
 } as const;
 
 export type ComplaintSeverity =
@@ -74,6 +80,8 @@ export const ComplaintStatus = {
 export interface Complaint {
   id: string;
   channel: ComplaintChannel;
+  subChannel?: string | null;
+  refId?: string | null;
   timestamp: string;
   customer: Customer;
   text: string;
@@ -96,10 +104,15 @@ export type ComplaintDetail = Complaint & {
   history: Complaint[];
 };
 
+export type CreateComplaintRequestMetadata = { [key: string]: unknown } | null;
+
 export interface CreateComplaintRequest {
   channel: string;
+  subChannel?: string;
   text: string;
   customerId: string;
+  refId?: string | null;
+  metadata?: CreateComplaintRequestMetadata;
 }
 
 export type RespondRequestAction =

@@ -14,6 +14,8 @@ import type { Customer } from "./customer";
 export interface Complaint {
   id: string;
   channel: ComplaintChannel;
+  subChannel?: string | null;
+  refId?: string | null;
   timestamp: string;
   customer: Customer;
   text: string;
